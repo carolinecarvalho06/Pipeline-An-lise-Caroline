@@ -7,6 +7,10 @@ on:
 
 jobs:
 
+  # =========================
+  # TESTES
+  # =========================
+
   testes:
     name: Testes - ${{ matrix.os }} - Python ${{ matrix.python-version }}
 
@@ -24,14 +28,18 @@ jobs:
 
     steps:
 
+      # =========================
       # CHECKOUT
+      # =========================
 
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # =========================
       # PYTHON + CACHE
+      # =========================
 
       - name: Configurar Python
         uses: actions/setup-python@v5
@@ -39,7 +47,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
+      # =========================
       # VERSÕES
+      # =========================
 
       - name: Verificar versões
         run: |
@@ -52,7 +62,9 @@ jobs:
           echo "Versão do pip:"
           pip --version
 
+      # =========================
       # DEPENDÊNCIAS
+      # =========================
 
       - name: Instalar dependências
         run: |
@@ -60,7 +72,9 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov flake8 bandit
 
+      # =========================
       # BUILD
+      # =========================
 
       - name: Gerar artefato ZIP
         run: |
@@ -76,12 +90,9 @@ jobs:
           name: codigo-buildado-${{ matrix.os }}-python-${{ matrix.python-version }}
           path: pipeline-demo.zip
 
-      # TEST
-
-      # Importante:
-      # Os testes são executados no código original.
-      # Não extraímos o ZIP antes do pytest para evitar
-      # duas cópias dos arquivos test_*.py.
+      # =========================
+      # LINTER
+      # =========================
 
       - name: Linter - Flake8
         run: |
@@ -91,27 +102,30 @@ jobs:
             test_multiplicacao.py \
             test_divisao.py
 
-      # Teste de soma
+      # =========================
+      # TESTES UNITÁRIOS
+      # =========================
+
       - name: Teste unitário - Soma
         run: |
           pytest test_soma.py
 
-      # Teste de subtração
       - name: Teste unitário - Subtração
         run: |
           pytest test_subtracao.py
 
-      # Teste de multiplicação
       - name: Teste unitário - Multiplicação
         run: |
           pytest test_multiplicacao.py
 
-      # Teste de divisão
       - name: Teste unitário - Divisão
         run: |
           pytest test_divisao.py
 
-      # Cobertura de testes
+      # =========================
+      # COBERTURA
+      # =========================
+
       - name: Testes com cobertura
         run: |
           pytest \
@@ -119,13 +133,17 @@ jobs:
             --cov-report=term-missing \
             --cov-fail-under=80
 
-      # SEGURANÇA
+      # =========================
+      # SEGURANÇA - BANDIT
+      # =========================
 
       - name: Análise de segurança - Bandit
         run: |
           bandit -r calculadora.py
 
+      # =========================
       # VERIFICAÇÃO DE CHAVES
+      # =========================
 
       - name: Verificar chaves expostas
         run: |
@@ -142,7 +160,9 @@ jobs:
 
           fi
 
+      # =========================
       # SONARQUBE
+      # =========================
 
       # Executar somente uma vez no Matrix
       - name: SonarQube Scan
@@ -151,9 +171,47 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  # Deploy
+
+  # =========================
+  # DEPLOY
+  # =========================
+
   deploy:
     runs-on: ubuntu-latest
-    needs: test
+
+    needs: testes
+
     environment:
       name: production
+
+    steps:
+
+      # Baixar o código novamente
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Baixar artefato gerado pelo Matrix
+      - name: Baixar artefato
+        uses: actions/download-artifact@v4
+        with:
+          pattern: codigo-buildado-*
+          path: artefatos
+          merge-multiple: true
+
+      # Verificar artefato
+      - name: Verificar artefato
+        run: |
+          echo "Artefatos disponíveis:"
+          ls -lah artefatos
+
+      # Extrair artefato
+      - name: Extrair artefato
+        run: |
+          mkdir -p deploy
+          unzip -o artefatos/pipeline-demo.zip -d deploy
+
+      # Verificar arquivos do deploy
+      - name: Verificar arquivos
+        run: |
+          echo "Arquivos do deploy:"
+          ls -lah deploy
