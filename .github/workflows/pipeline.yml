@@ -55,6 +55,40 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # =========================
+      # BUILD
+      # =========================
+
+      # Gerar artefato ZIP
+      - name: Gerar artefato ZIP
+        run: |
+          zip -r pipeline-demo.zip . \
+            -x ".git/*" \
+            -x "pipeline-demo.zip"
+
+      # Publicar artefato
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: codigo-buildado-${{ matrix.os }}-python-${{ matrix.python-version }}
+          path: pipeline-demo.zip
+
+      # =========================
+      # TEST
+      # =========================
+
+      # Baixar artefato
+      - name: Baixar artefato
+        uses: actions/download-artifact@v4
+        with:
+          name: codigo-buildado-${{ matrix.os }}-python-${{ matrix.python-version }}
+          path: artefato
+
+      # Extrair artefato
+      - name: Extrair artefato
+        run: |
+          unzip -o artefato/pipeline-demo.zip -d artefato-extraido
+
       # Análise de código
       - name: Linter - Flake8
         run: |
@@ -120,22 +154,3 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@7006c4492b2e0ee0f816d36501671557c97f5995
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-          # Acrescentar steps
-      - name: Gerar artefato ZIP
-        run: zip -r pipeline-demo.zip
-
-      - name: Publicar artefato
-        uses: actions/upload-artifact@v3
-        with:
-          name: codigo-buildado
-          path: pipeline-demo.zip
-
-      # Acrescentar steps no test
-      - name: Baixar artefato
-        uses: actions/download-upload@v4
-        with:
-          name: codigo-buildado
-
-      - name: Extrair artefato
-        run: unzip pipeline-demo.zip
