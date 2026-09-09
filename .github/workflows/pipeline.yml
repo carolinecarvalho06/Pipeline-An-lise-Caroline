@@ -24,20 +24,29 @@ jobs:
 
     steps:
 
-      # Baixar o código do repositório
+      # =========================
+      # CHECKOUT
+      # =========================
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Configurar Python utilizando Matrix + Cache
+      # =========================
+      # PYTHON + CACHE
+      # =========================
+
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache: pip
 
-      # Mostrar as versões utilizadas
+      # =========================
+      # VERSÕES
+      # =========================
+
       - name: Verificar versões
         run: |
           echo "Sistema operacional:"
@@ -49,24 +58,28 @@ jobs:
           echo "Versão do pip:"
           pip --version
 
-      # Instalar dependências
+      # =========================
+      # DEPENDÊNCIAS
+      # =========================
+
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pytest pytest-cov flake8 bandit
 
       # =========================
       # BUILD
       # =========================
 
-      # Gerar artefato ZIP
       - name: Gerar artefato ZIP
         run: |
           zip -r pipeline-demo.zip . \
             -x ".git/*" \
-            -x "pipeline-demo.zip"
+            -x "pipeline-demo.zip" \
+            -x "__pycache__/*" \
+            -x "*.pyc"
 
-      # Publicar artefato
       - name: Publicar artefato
         uses: actions/upload-artifact@v4
         with:
@@ -77,19 +90,11 @@ jobs:
       # TEST
       # =========================
 
-      # Baixar artefato
-      - name: Baixar artefato
-        uses: actions/download-artifact@v4
-        with:
-          name: codigo-buildado-${{ matrix.os }}-python-${{ matrix.python-version }}
-          path: artefato
+      # Importante:
+      # Os testes são executados no código original.
+      # Não extraímos o ZIP antes do pytest para evitar
+      # duas cópias dos arquivos test_*.py.
 
-      # Extrair artefato
-      - name: Extrair artefato
-        run: |
-          unzip -o artefato/pipeline-demo.zip -d artefato-extraido
-
-      # Análise de código
       - name: Linter - Flake8
         run: |
           flake8 calculadora.py \
@@ -126,12 +131,18 @@ jobs:
             --cov-report=term-missing \
             --cov-fail-under=80
 
-      # Análise de segurança
+      # =========================
+      # SEGURANÇA
+      # =========================
+
       - name: Análise de segurança - Bandit
         run: |
           bandit -r calculadora.py
 
-      # Verificação de possíveis chaves de API
+      # =========================
+      # VERIFICAÇÃO DE CHAVES
+      # =========================
+
       - name: Verificar chaves expostas
         run: |
           if grep -R -nE 'API_KEY[[:space:]]*=[[:space:]]*["'\''][^"'\'']+["'\'']' . \
@@ -147,7 +158,10 @@ jobs:
 
           fi
 
-      # Análise com SonarQube
+      # =========================
+      # SONARQUBE
+      # =========================
+
       # Executar somente uma vez no Matrix
       - name: SonarQube Scan
         if: matrix.os == 'ubuntu-24.04' && matrix.python-version == '3.12'
